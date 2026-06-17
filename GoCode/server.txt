@@ -1,0 +1,241 @@
+package main
+
+import (
+	"database/sql"
+	"encoding/json"
+	"fmt"
+	"log"
+	"net/http"
+
+	// "os"
+	//"strconv"
+
+	"github.com/go-sql-driver/mysql"
+)
+
+var db *sql.DB
+
+type Student struct {
+	StudentID string
+	FirstName string
+	LastName  string
+	Email     string
+	// BirthDay  string
+	Year int64
+}
+
+func main() {
+	// Capture connection properties.
+	cfg := mysql.Config{
+		User:   "root",
+		Passwd: "Ssaber_2012",
+		Net:    "tcp",
+		Addr:   "127.0.0.1:3306",
+		DBName: "myGoDatabase",
+	}
+
+	// Get a database handle.
+	var err error
+	db, err = sql.Open("mysql", cfg.FormatDSN())
+	if err != nil {
+		log.Fatal("Error connecting to the database: ", err)
+	}
+	defer db.Close()
+
+	// Check the connection.
+	pingErr := db.Ping()
+	if pingErr != nil {
+		log.Fatal("Error connecting to the database: ", pingErr)
+	}
+	fmt.Println("Connected!")
+
+	var choice int
+	fmt.Print("Enter choice: ")
+	fmt.Scanln(&choice)
+
+	switch choice {
+	case 0:
+		displayStudents(db)
+	case 1:
+		addStudent(db)
+	case 2:
+		updateStudent(db)
+	case 3:
+		deleteStudent(db)
+	case 4:
+		http.HandleFunc("/insert", insertHandler)
+	case 5:
+		http.HandleFunc("/update", updateHandler)
+	case 6:
+		http.HandleFunc("/delete", deleteHandler)
+	default:
+		fmt.Println("Invalid choice")
+	}
+
+	fmt.Println("Server is listening on port 8080...")
+	log.Fatal(http.ListenAndServe("192.168.137.60:8080", nil))
+}
+
+func insertHandler(w http.ResponseWriter, r *http.Request) {
+	var newData Student
+
+	if err := json.NewDecoder(r.Body).Decode(&newData); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	fmt.Println(newData.StudentID)
+	err := insertDataIntoDatabase(newData)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	w.WriteHeader(http.StatusOK)
+	fmt.Fprintf(w, "Data inserted successfully")
+}
+
+func insertDataIntoDatabase(data Student) error {
+	_, err := db.Exec("INSERT INTO Students(StudentID, FirstName, LastName, Email, Year) VALUES (?, ?, ?, ?, ?)",
+		data.StudentID, data.FirstName, data.LastName, data.Email, data.Year)
+	if err != nil {
+		return err
+	}
+	return nil
+}
+
+func updateHandler(w http.ResponseWriter, r *http.Request) {
+	var data Student
+
+	if err := json.NewDecoder(r.Body).Decode(&data); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	err := updateDataInDatabase(data)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	w.WriteHeader(http.StatusOK)
+	fmt.Fprintf(w, "Data updated successfully")
+}
+
+func updateDataInDatabase(data Student) error {
+	_, err := db.Exec("UPDATE Students SET FirstName = ?, LastName = ?, Email = ?, Year = ? WHERE StudentID = ?",
+		data.FirstName, data.LastName, data.Email, data.Year, data.StudentID)
+	if err != nil {
+		return err
+	}
+	return nil
+}
+
+func addStudent(db *sql.DB) {
+	var student Student
+
+	fmt.Println("Enter student details to add:")
+	fmt.Print("StudentID: ")
+	fmt.Scanln(&student.StudentID)
+	fmt.Print("First Name: ")
+	fmt.Scanln(&student.FirstName)
+	fmt.Print("Last Name: ")
+	fmt.Scanln(&student.LastName)
+	fmt.Print("Email: ")
+	fmt.Scanln(&student.Email)
+	fmt.Print("Year: ")
+	fmt.Scanln(&student.Year)
+
+	err := insertDataIntoDatabase(student)
+	if err != nil {
+		log.Fatal("Error adding student: ", err)
+	}
+	fmt.Println("The student added successfully")
+}
+
+func updateStudent(db *sql.DB) {
+	var student Student
+
+	fmt.Println("Enter details to update a student:")
+	fmt.Print("StudentID of the student to update: ")
+	fmt.Scanln(&student.StudentID)
+	fmt.Print("New First Name: ")
+	fmt.Scanln(&student.FirstName)
+	fmt.Print("New Last Name: ")
+	fmt.Scanln(&student.LastName)
+	fmt.Print("New Email: ")
+	fmt.Scanln(&student.Email)
+	fmt.Print("New Year: ")
+	fmt.Scanln(&student.Year)
+
+	err := updateDataInDatabase(student)
+	if err != nil {
+		log.Fatal("Error updating student: ", err)
+	}
+	fmt.Println("The student updated successfully")
+}
+
+func deleteStudent(db *sql.DB) {
+	var studentID string
+
+	fmt.Println("Enter StudentID of the student to delete:")
+	fmt.Scanln(&studentID)
+
+	deleteStmt, err := db.Prepare("DELETE FROM Students WHERE StudentID = ?")
+	if err != nil {
+		log.Fatal("Error preparing delete statement: ", err)
+	}
+	defer deleteStmt.Close()
+
+	_, err = deleteStmt.Exec(studentID)
+	if err != nil {
+		log.Fatal("Error deleting student: ", err)
+	}
+	fmt.Println("The student deleted successfully")
+}
+
+func displayStudents(db *sql.DB) {
+	rows, err := db.Query("SELECT StudentID, FirstName, LastName, Email, Year FROM Students")
+	if err != nil {
+		log.Fatal("Error querying students: ", err)
+	}
+	defer rows.Close()
+
+	fmt.Println("Student List:")
+	for rows.Next() {
+		var student Student
+		if err := rows.Scan(&student.StudentID, &student.FirstName, &student.LastName, &student.Email, &student.Year); err != nil {
+			log.Fatal("Error scanning rows: ", err)
+		}
+		fmt.Printf("StudentID: %s, Name: %s %s, Email: %s, Year: %d\n", student.StudentID, student.FirstName, student.LastName, student.Email, student.Year)
+	}
+}
+
+func deleteHandler(w http.ResponseWriter, r *http.Request) {
+	// Parse the StudentID from the query string
+	studentID := r.URL.Query().Get("StudentID")
+
+	// Delete the student by StudentID
+	err := deleteStudentByID(studentID)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	w.WriteHeader(http.StatusOK)
+	fmt.Fprintf(w, "Student with StudentID %s deleted successfully", studentID)
+}
+
+func deleteStudentByID(studentID string) error {
+	deleteStmt, err := db.Prepare("DELETE FROM Students WHERE StudentID = ?")
+	if err != nil {
+		return err
+	}
+	defer deleteStmt.Close()
+
+	_, err = deleteStmt.Exec(studentID)
+	if err != nil {
+		return err
+	}
+	return nil
+}

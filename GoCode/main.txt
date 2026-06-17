@@ -1,0 +1,63 @@
+/* package main
+
+import (
+	"database/sql"
+	"fmt"
+	"log"
+
+	"os"
+
+	"github.com/go-sql-driver/mysql"
+)
+
+// var db *sql.DB
+
+type Student struct {
+	StudentID string
+	FirstName string
+	LastName string
+	Email string
+	BirthDay string
+	Year int64
+}
+
+func main() {
+	// Capture connection properties.
+	cfg := mysql.Config{
+		// User:   "root",
+		User: os.Getenv("DBUSER"),
+		// Passwd: "Ssaber_2012",
+		Passwd: os.Getenv("DBPASS"),
+		Net:    "tcp",
+		Addr:   "127.0.0.1:3306",
+		DBName: "myGoDatabase",
+	}
+	// Get a database handle.
+	var err error
+	db, err = sql.Open("mysql", cfg.FormatDSN())
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	pingErr := db.Ping()
+	if pingErr != nil {
+		log.Fatal(pingErr)
+	}
+	fmt.Println("Connected!")
+	addStudent("87456", "Nada", "Taher", "Nada.taher@gmail.com", "1995");
+
+}
+func addStudent(StudentID string, FirstName string, LastName string, Email string, BirthDay string, Year string) (int64, error){
+	result, err := db.Exec("INSERT INTO Students(StudentID, FirstName, LastName, Email, Year) VALUES(?, ?, ?, ?, ?)", StudentID, FirstName, LastName, Email, Year)
+	if err != nil {
+		return 0, fmt.Errorf("Student: %v", err)
+	}
+	id, err := result.LastInsertId()
+	if err != nil {
+		return 0, fmt.Errorf("Student: %v", err)
+	} else {
+		fmt.Println("Student has been added")
+	}
+
+	return id, nil
+}*/

@@ -1,0 +1,51 @@
+package main
+
+import (
+    "bufio"
+    "fmt"
+    "net"
+	"os/exec"
+)
+
+func main() {
+    // Define the master address
+    masterAddr := "192.168.1.65:9000" // Change this to the master's IP address and port
+
+    // Connect to the master
+    conn, err := net.Dial("tcp", masterAddr)
+    if err != nil {
+        fmt.Println("Error connecting to master:", err)
+        return
+    }
+    defer conn.Close()
+
+    // Start a goroutine to handle incoming messages from the master
+    go func() {
+        scanner := bufio.NewScanner(conn)
+        for scanner.Scan() {
+            command := scanner.Text()
+            fmt.Println("Received command from master:", command)
+
+            // Execute commands
+            if command == "shutdown" {
+                fmt.Println("Shutting down...")
+                // Run the shutdown command with appropriate arguments
+				cmd := exec.Command("shutdown", "/s", "/t", "0")
+				
+				// Run the command and capture any errors
+				err := cmd.Run()
+				if err != nil {
+					fmt.Println("Error:", err)
+					return
+				}
+                return
+            } else {
+                // Handle other commands if needed
+                fmt.Println("Unknown command:", command)
+            }
+        }
+    }()
+
+    // Wait for messages from the master
+    select {}
+}
